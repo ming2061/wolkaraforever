@@ -2,32 +2,31 @@ name: Build IPA
 on: [workflow_dispatch, push]
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       
-      - name: Install XcodeGen
-        run: brew install xcodegen
-          
-      - name: Generate Xcode Project
-        run: xcodegen generate
-          
-      - name: Build and Archive (Skip Signing)
+      - name: Build and Archive (Force Skip Sign)
         run: |
           xcodebuild archive \
-            -project *.xcodeproj \
-            -scheme Tolkara \
+            -workspace *.xcworkspace \
+            -scheme WolkaraForever \
             -configuration Release \
             -sdk iphoneos \
             -archivePath ./build/Wolkara.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
 
       - name: Package Unsigned IPA
         run: |
           mkdir -p ./build/output/Payload
-          cp -r ./build/Wolkara.xcarchive/Products/Applications/*.app ./build/output/Payload/
+          if [ -d "./build/Wolkara.xcarchive/Products/Applications/WolkaraForever.app" ]; then
+            cp -r ./build/Wolkara.xcarchive/Products/Applications/WolkaraForever.app ./build/output/Payload/
+          else
+            cp -r ./build/Wolkara.xcarchive/Products/Applications/*.app ./build/output/Payload/
+          fi
           cd ./build/output
           zip -r WolkaraForever.ipa Payload
 
