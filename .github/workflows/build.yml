@@ -1,18 +1,38 @@
 name: Build IPA
-on: [workflow_dispatch]
+on: [workflow_dispatch, push]
 jobs:
   build:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app
-      - name: Build App
+      
+      - name: Install XcodeGen
+        run: brew install xcodegen
+          
+      - name: Generate Xcode Project
+        run: xcodegen generate
+          
+      - name: Build and Archive (Skip Signing)
         run: |
-          xcodebuild -project *.xcodeproj -scheme WolkaraForever -configuration Release -sdk iphoneos ALLOW_PROVISIONING_DEVICE_REGISTRATION_ON_STEPS=YES ALLOW_PROVISIONING_UPDATES=YES -archivePath ./build/WolkaraForever.xcarchive archive
-          xcodebuild -exportArchive -archivePath ./build/WolkaraForever.xcarchive -exportPath ./build/output -exportOptionsPlist .github/workflows/exportOptions.plist
-      - name: Upload IPA
+          xcodebuild archive \
+            -project *.xcodeproj \
+            -scheme Tolkara \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath ./build/Wolkara.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p ./build/output/Payload
+          cp -r ./build/Wolkara.xcarchive/Products/Applications/*.app ./build/output/Payload/
+          cd ./build/output
+          zip -r WolkaraForever.ipa Payload
+
+      - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WolkaraForever-IPA
-          path: ./build/output/*.ipa
+          name: WolkaraForever-Unsigned-IPA
+          path: ./build/output/WolkaraForever.ipa
